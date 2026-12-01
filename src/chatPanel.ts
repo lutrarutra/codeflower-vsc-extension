@@ -5,6 +5,7 @@ import {
   type ActionPromptMeta,
   type AgentName,
   type AgentPresentation,
+  type Attachment,
   type BackgroundTask,
   type ChatAction,
   type ChatState,
@@ -19,6 +20,7 @@ import {
   type WebviewMessage
 } from 'codeflower-ui/protocol/messages.ts';
 import { ChatQueue } from 'codeflower-ui/client/chatQueue.ts';
+import { uploadCall } from 'codeflower-ui/client/uploads.ts';
 import type { ChatUsage } from 'codeflower-ui/protocol/usage.ts';
 import type { AgentCommand } from 'codeflower-ui/protocol/commands.ts';
 import { jobsOfChat, type BatchJob } from 'codeflower-ui/protocol/jobs.ts';
@@ -123,8 +125,9 @@ class ChatPanel {
   /** The prompts that wait for the turn to end: on the worker, or here (chatQueue.ts). */
   private readonly prompts = new ChatQueue({
     state: () => this.state,
-    prompt: (text, action) => this.sendPrompt(text, action),
-    steer: async (text) => (await this.workers.get(this.workerId)?.connection?.steer(this.key, text).catch(() => false)) ?? false,
+    prompt: (text, action, attachments) => this.sendPrompt(text, action, attachments),
+    steer: async (text, attachments) =>
+      (await this.workers.get(this.workerId)?.connection?.steer(this.key, text, attachments).catch(() => false)) ?? false,
     cancel: () => this.workers.get(this.workerId)?.connection?.cancel(this.key),
     worker: () => this.workers.get(this.workerId)?.connection?.workerQueue(this.key),
     post: (message) => this.post(message),
@@ -272,10 +275,10 @@ class ChatPanel {
     return this.prompts.send(text);
   }
 
-  private async sendPrompt(text: string, action?: ActionPromptMeta): Promise<void> {
+  private async sendPrompt(text: string, action?: ActionPromptMeta, attachments?: Attachment[]): Promise<void> {
     this.lastUsed = Date.now();
     try {
-      await this.workers.require(this.workerId).prompt(this.key, text, action);
+      await this.workers.require(this.workerId).prompt(this.key, text, action, attachments);
     } catch (error) {
       // The disconnect has its own notice; the turn goes on in the worker.
       if (!isConnectionClosed(error)) this.reportError(error);
@@ -454,8 +457,20 @@ class ChatPanel {
         await this.loadEarlier();
         break;
       case 'prompt':
-        this.prompts.compose(message.text, message.now ?? false);
+        this.prompts.compose(message.text, message.now ?? false, message.attachments);
         break;
+      // The chat's attachments go to the sandbox over this window's connection to it.
+      case 'upload': {
+        const { type: _, id, ...call } = message;
+        let reply: HostMessage;
+        try {
+          reply = { type: 'uploadResult', id, result: await uploadCall(this.workers.require(this.workerId), call) };
+        } catch (error) {
+          reply = { type: 'uploadResult', id, error: error instanceof Error ? error.message : String(error) };
+        }
+        void this.panel.webview.postMessage(reply);
+        break;
+      }
       case 'openFile':
         this.onOpenFile(message.path);
         break;
@@ -515,7 +530,7 @@ class ChatPanel {
         await this.prompts.stop();
         break;
       case 'permissionResponse':
-        this.workers.get(this.workerId)?.connection?.answerPermission(this.key, message.requestId, message.optionId);
+        this.workers.get(this.workerId)?.connection?.answerPermission(this.key, message.requestId, message.optionId, message.uploaded);
         break;
       case 'action':
         if (message.id === 'signIn') await this.signIn(this.workerId, agentOfKey(this.key));
@@ -1008,7 +1023,7 @@ export class ChatPanels {
       panel.post({ type: 'transcript', entries: [] });
     }
     panel.post({ type: 'config', options: connection.config(key) });
-    panel.setState({ live: true, steer: connection.canSteer(key), shells: connection.shellTerminals });
+    panel.setState({ live: true, steer: connection.canSteer(key), shells: connection.shellTerminals, attach: connection.attachments });
     const notice = connection.mcpNotice(key);
     if (notice) panel.notice('info', notice);
     if (draft) panel.post({ type: 'draft', text: draft });
@@ -1074,7 +1089,8 @@ export class ChatPanels {
         busy: activity.busy,
         background: activity.background,
         steer: connection.canSteer(key),
-        shells: connection.shellTerminals
+        shells: connection.shellTerminals,
+        attach: connection.attachments
       });
       // MCP servers from the app's config the chat is without, e.g. one that did not start.
       const notice = connection.mcpNotice(key);

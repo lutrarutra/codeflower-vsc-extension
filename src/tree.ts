@@ -31,9 +31,10 @@ function mountFolder(workerId: string, mount: Mount, label: string, icon: string
   };
 }
 
-/** Where the agent works and what the user mounted, browsable from the tree. */
-function folders(workerId: string, mounts: Mount[] | undefined): TreeNode[] {
+/** Where the agent works and what the user mounted, browsable from the tree; `attachments`: the files the user sent the agent. */
+function folders(workerId: string, mounts: Mount[] | undefined, attachments = false): TreeNode[] {
   const nodes: TreeNode[] = [{ kind: 'folder', workerId, path: WORKSPACE, label: 'Workspace', icon: 'root-folder' }];
+  if (attachments) nodes.push({ kind: 'folder', workerId, path: `${WORKSPACE}/attachments`, label: 'Attachments', icon: 'attach' });
   // Workers from before mounts were reported always had /inputs.
   const all = mounts ?? [{ target: '/inputs', source: '', readOnly: true }];
   const grouped = new Set<Mount>();
@@ -130,7 +131,7 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
     }
     if (node.kind === 'files') {
       const worker = this.workers.get(node.workerId);
-      return worker ? folders(worker.id, worker.status?.mounts) : [];
+      return worker ? folders(worker.id, worker.status?.mounts, worker.connection?.attachments) : [];
     }
     if (node.kind === 'chats') {
       const worker = this.workers.get(node.workerId);
@@ -220,7 +221,7 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
         const item = new vscode.TreeItem('Files', vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `files:${node.workerId}`;
         item.iconPath = new vscode.ThemeIcon('files');
-        item.description = folders(node.workerId, worker?.status?.mounts)
+        item.description = folders(node.workerId, worker?.status?.mounts, worker?.connection?.attachments)
           .map((folder) => (folder.kind === 'folder' || folder.kind === 'group' ? folder.label : ''))
           .filter(Boolean)
           .join(' · ');
