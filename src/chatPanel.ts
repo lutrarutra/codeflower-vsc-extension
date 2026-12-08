@@ -342,8 +342,11 @@ class ChatPanel {
   }
 
   post(message: HostMessage): void {
+    // After the view has it, so the message on its way gives way to it, not to nothing.
+    const prompted = message.type === 'entry' && message.entry.kind === 'prompt';
     if (message.type === 'entry' && this.held) {
       this.held.push(message.entry);
+      if (prompted) this.prompts.prompted();
       return;
     }
     if (message.type === 'transcript') {
@@ -367,11 +370,9 @@ class ChatPanel {
     else if (message.type === 'usage') this.usage = message.usage;
     else if (message.type === 'subagents') this.subagents = message.subagents;
     else if (message.type === 'subagentSettings') this.subagentSettings = message.state;
-    if (!this.ready) {
-      this.queue.push(message);
-      return;
-    }
-    void this.panel.webview.postMessage(message);
+    if (!this.ready) this.queue.push(message);
+    else void this.panel.webview.postMessage(message);
+    if (prompted) this.prompts.prompted();
   }
 
   /** What the chat shows of forks, when it changed (the worker's chats are listed every few seconds). */
