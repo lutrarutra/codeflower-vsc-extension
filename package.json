@@ -1,7 +1,7 @@
 {
   "name": "codeflower",
   "displayName": "code flower",
-  "description": "Chat with sandboxed Claude Code, Codex, and DeepSeek Harness workers on your HPC data.",
+  "description": "Chat with sandboxed Claude Code, Codex, DeepSeek Harness, OpenCode, and Antigravity workers on your HPC data.",
   "repository": {
     "type": "git",
     "url": "https://github.com/lutrarutra/codeflower-vsc-extension"
@@ -20,6 +20,8 @@
     "hpc",
     "claude code",
     "codex",
+    "opencode",
+    "antigravity",
     "acp",
     "bioinformatics"
   ],
@@ -77,7 +79,7 @@
     "viewsWelcome": [
       {
         "view": "codeflower.workers",
-        "contents": "Start a worker with `codeflower sandbox --agent claude|codex|dsh …`, then paste the codeflower:// line it prints.\n[Connect to worker](command:codeflower.connectWorker)"
+        "contents": "Start a worker with `codeflower sandbox …`, then paste the codeflower:// line it prints.\n[Connect to worker](command:codeflower.connectWorker)"
       }
     ],
     "commands": [
