@@ -51,6 +51,15 @@ export class PinnedAgent extends Agent {
   }
 }
 
+/** What a worker's refusal of the connection means (401: the token, since the window's connection has no other credential). */
+export function refusal(status: number): string {
+  if (status === 401) {
+    return "The sandbox refused this window's token: it is not the token of the sandbox now at this address. Paste the sandbox's current codeflower:// line to update it.";
+  }
+  if (status === 503) return 'The sandbox is stopping.';
+  return `The sandbox refused the connection (HTTP ${status}).`;
+}
+
 export async function wsTransport(address: WorkerAddress, agent?: string, timeoutMs = 15_000): Promise<Transport> {
   // One agent's connection, or without one the worker's own.
   const url = agent ? `${address.url}?agent=${encodeURIComponent(agent)}` : address.url;
@@ -63,6 +72,12 @@ export async function wsTransport(address: WorkerAddress, agent?: string, timeou
   await new Promise<void>((resolve, reject) => {
     socket.once('open', () => resolve());
     socket.once('error', (error) => reject(error));
+    // The worker refused the upgrade: say why in words, not as "Unexpected server response: 401".
+    socket.once('unexpected-response', (_request, response) => {
+      response.resume();
+      reject(new Error(refusal(response.statusCode ?? 0)));
+      socket.terminate();
+    });
   });
   socket.on('error', () => {
     // The close event follows and reports the failure.
