@@ -1,7 +1,7 @@
 {
   "name": "codeflower",
   "displayName": "code flower",
-  "description": "Chat with sandboxed Claude Code, Codex, DeepSeek Harness, OpenCode, Antigravity, and GitHub Copilot CLI workers on your HPC data.",
+  "description": "Chat with sandboxed Claude Code, Codex, DeepSeek Harness, OpenCode, Antigravity, GitHub Copilot CLI, and Pi workers on your HPC data.",
   "repository": {
     "type": "git",
     "url": "https://github.com/lutrarutra/codeflower-vsc-extension"
@@ -23,6 +23,7 @@
     "opencode",
     "antigravity",
     "copilot cli",
+    "pi",
     "acp",
     "bioinformatics"
   ],
