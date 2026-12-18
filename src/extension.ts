@@ -312,6 +312,12 @@ export function activate(context: vscode.ExtensionContext): void {
       })
     ),
     vscode.commands.registerCommand(
+      'codeflower.installAgent',
+      guarded(async (node: TreeNode) => {
+        if (node.kind === 'agent') await signIn!.install(node.workerId, node.agent);
+      })
+    ),
+    vscode.commands.registerCommand(
       'codeflower.plugins',
       guarded(async (node: TreeNode) => {
         const agent = await agentOf(node, 'Plugins of', (candidate) => !!candidate.capabilities.plugins);

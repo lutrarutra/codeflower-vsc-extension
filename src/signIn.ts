@@ -6,6 +6,7 @@ import { externalUrl } from 'codeflower-ui/client/links.ts';
 import type { AgentName } from 'codeflower-ui/protocol/messages.ts';
 import type { EndpointModel, UrlElicitation, WorkerConnection } from 'codeflower-ui/client/workerConnection.ts';
 import type { WorkerManager } from './workers.ts';
+import { installState } from './agentInstall.ts';
 
 /** A VS Code terminal connected to a sign-in command running in the sandbox. */
 class SignInTerminal implements vscode.Pseudoterminal {
@@ -126,13 +127,35 @@ export class SignIn {
 
   // ---- flows ----
 
+  /** Installs an agent the sandbox runs from outside its image; the tree shows how it goes. */
+  async install(workerId: string, agent: AgentName): Promise<boolean> {
+    const connection = this.workers.require(workerId);
+    const name = connection.agent(agent)?.name ?? agent;
+    try {
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `Installing ${name}…` },
+        () => connection.installAgent(agent)
+      );
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Could not install ${name}: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+    return true;
+  }
+
   /** Signs one of the worker's agents in: with its own methods, or the keys code flower keeps for it (dsh). */
   async run(workerId: string, agent: AgentName): Promise<void> {
     const connection = this.workers.require(workerId);
-    const state = connection.agent(agent);
+    let state = connection.agent(agent);
     const name = state?.name ?? agent;
+    const install = state && installState(state);
+    if (install?.canInstall) {
+      const choice = await vscode.window.showInformationMessage(`${install.detail} Install it first?`, 'Install');
+      if (choice !== 'Install' || !(await this.install(workerId, agent))) return;
+      state = connection.agent(agent);
+    }
     if (state?.unavailable) {
-      void vscode.window.showWarningMessage(`${name} cannot run in this worker: ${state.unavailable}`);
+      void vscode.window.showWarningMessage(`${name} cannot run in this worker: ${installState(state)?.detail ?? state.unavailable}`);
       return;
     }
     if (state?.credentials === 'keys') {

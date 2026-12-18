@@ -122,6 +122,12 @@
         "icon": "$(key)"
       },
       {
+        "command": "codeflower.installAgent",
+        "title": "Install",
+        "category": "code flower",
+        "icon": "$(cloud-download)"
+      },
+      {
         "command": "codeflower.plugins",
         "title": "Plugins…",
         "category": "code flower",
@@ -255,6 +261,11 @@
           "group": "inline@1"
         },
         {
+          "command": "codeflower.installAgent",
+          "when": "view == codeflower.workers && viewItem == agent.install",
+          "group": "inline@1"
+        },
+        {
           "command": "codeflower.plugins",
           "when": "view == codeflower.workers && viewItem =~ /^agent\\.\\w+\\.plugins$/",
           "group": "inline@2"
@@ -308,6 +319,10 @@
       "commandPalette": [
         {
           "command": "codeflower.newSession",
+          "when": "false"
+        },
+        {
+          "command": "codeflower.installAgent",
           "when": "false"
         },
         {

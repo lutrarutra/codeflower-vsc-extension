@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { AgentState } from 'codeflower-ui/client/workerConnection.ts';
+import { installState } from './agentInstall.ts';
 
 const SVG_DATA = 'data:image/svg+xml;base64,';
 // VS Code's icon colors in its default light and dark themes.
@@ -41,7 +42,8 @@ export function agentIcon(agent: AgentState): vscode.Uri | { light: vscode.Uri; 
 
 /** What a list says of an agent beside its name. */
 export function agentState(agent: AgentState): string {
-  if (agent.unavailable) return "can't run here";
+  const install = installState(agent);
+  if (install) return install.tag;
   return agent.signedIn ? 'signed in' : 'not signed in';
 }
 

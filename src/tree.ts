@@ -3,6 +3,7 @@ import { limitIsCurrent, limitIsLow, limitLine, totalsLines, usageSummary, type 
 import type { SessionStatus } from 'codeflower-ui/protocol/messages.ts';
 import { agentOfKey, WORKSPACE, type AgentState, type Mount } from 'codeflower-ui/client/workerConnection.ts';
 import { agentIcon, agentState } from './agentIcons.ts';
+import { installState } from './agentInstall.ts';
 import { pathContext } from './paths.ts';
 import type { WorkerEntry, WorkerManager } from './workers.ts';
 
@@ -290,6 +291,7 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
     if (!worker || !agent) return new vscode.TreeItem('Unknown agent');
     const item = new vscode.TreeItem(agent.name, vscode.TreeItemCollapsibleState.None);
     item.id = `agent:${worker.id}:${agent.id}`;
+    const install = installState(agent);
     item.iconPath = agentIcon(agent);
     const usage = worker.usage[agent.id];
     item.description = [agentState(agent), agent.restartPending ? 'restart to apply' : '', usage ? usageSummary(usage, usage.totals) : '']
@@ -298,7 +300,7 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
     item.tooltip = new vscode.MarkdownString(
       [
         `**${agent.name}**`,
-        agent.unavailable ?? (agent.signedIn ? signedInText(usage) : 'Not signed in'),
+        install?.detail ?? (agent.signedIn ? signedInText(usage) : 'Not signed in'),
         usage ? usageTooltip(usage) : ''
       ]
         .filter(Boolean)
@@ -306,10 +308,14 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
       true
     );
     // `agent.ready` (signed in) or `agent.signIn`, with `.plugins` when it takes plugins: its inline actions.
-    item.contextValue = agent.unavailable
-      ? 'agent.unavailable'
+    // `agent.install` when the sandbox can install it, `agent.unavailable` when it cannot run here.
+    item.contextValue = install
+      ? install.canInstall
+        ? 'agent.install'
+        : 'agent.unavailable'
       : `agent.${agent.signedIn ? 'ready' : 'signIn'}${agent.capabilities.plugins ? '.plugins' : ''}`;
-    if (!agent.unavailable && !agent.signedIn) item.command = { command: 'codeflower.signIn', title: 'Sign in', arguments: [node] };
+    if (install?.canInstall) item.command = { command: 'codeflower.installAgent', title: 'Install', arguments: [node] };
+    else if (!agent.unavailable && !agent.signedIn) item.command = { command: 'codeflower.signIn', title: 'Sign in', arguments: [node] };
     return item;
   }
 
