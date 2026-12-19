@@ -321,8 +321,9 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
 
   private workerItem(worker: WorkerEntry | undefined): vscode.TreeItem {
     if (!worker) return new vscode.TreeItem('Unknown worker');
-    // Every agent runs in it: it is known by its project.
-    const label = worker.status?.stateDirectory?.split('/').filter(Boolean).at(-1) ?? 'Worker';
+    // Every agent runs in it: it is known by its project, while not connected the one it last served.
+    const project = worker.status?.stateDirectory ?? worker.project;
+    const label = project?.split('/').filter(Boolean).at(-1) ?? 'Worker';
     const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.Expanded);
     item.id = `worker:${worker.id}`;
     const usages = Object.values(worker.usage);
@@ -338,7 +339,7 @@ export class WorkerTree implements vscode.TreeDataProvider<TreeNode> {
     item.tooltip = new vscode.MarkdownString(
       [
         `**${label}** on \`${worker.address.display}\``,
-        worker.status?.stateDirectory ? `Project: \`${worker.status.stateDirectory}\`` : '',
+        project ? `Project${worker.state === 'connected' ? '' : ' when last connected'}: \`${project}\`` : '',
         unencrypted
           ? '$(warning) Unencrypted connection: its line has no certificate fingerprint (fp=), so chats and its token cross the network in the clear. Start it with a current code flower, without --server.'
           : '',

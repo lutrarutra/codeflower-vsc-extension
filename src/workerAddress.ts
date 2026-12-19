@@ -39,10 +39,15 @@ export function movedAddress(current: WorkerAddress, text: string): WorkerAddres
   };
 }
 
-/** A saved worker: its line, and its id when that is not its address (it was moved). */
+/**
+ * A saved worker: its line, its id when that is not its address (it was moved),
+ * and the project folder it served when last connected, which names it while
+ * it is not.
+ */
 export interface SavedWorker {
   id?: string;
   line: string;
+  project?: string;
 }
 
 /** The saved list; entries of older versions are lines only. */
@@ -56,14 +61,22 @@ export function parseSavedWorkers(text: string | undefined): SavedWorker[] {
   if (!Array.isArray(saved)) return [];
   return saved.flatMap((item): SavedWorker[] => {
     if (typeof item === 'string') return [{ line: item }];
-    const fields = item as { id?: unknown; line?: unknown } | null;
-    return typeof fields?.id === 'string' && fields.id && typeof fields.line === 'string' ? [{ id: fields.id, line: fields.line }] : [];
+    const fields = item as { id?: unknown; line?: unknown; project?: unknown } | null;
+    if (typeof fields?.id !== 'string' || !fields.id || typeof fields.line !== 'string') return [];
+    return [{ id: fields.id, line: fields.line, ...(typeof fields.project === 'string' && fields.project ? { project: fields.project } : {}) }];
   });
 }
 
-/** The list to save: a worker whose id is its address stays a bare line, which older versions read too. */
-export function serializeSavedWorkers(workers: { id: string; address: WorkerAddress }[]): string {
+/**
+ * The list to save: a worker whose id is its address and that has no project yet stays a bare line.
+ * The others always carry their id, without which older versions drop them.
+ */
+export function serializeSavedWorkers(workers: { id: string; address: WorkerAddress; project?: string }[]): string {
   return JSON.stringify(
-    workers.map((worker) => (worker.id === worker.address.display ? workerLine(worker.address) : { id: worker.id, line: workerLine(worker.address) }))
+    workers.map((worker) =>
+      worker.id === worker.address.display && !worker.project
+        ? workerLine(worker.address)
+        : { id: worker.id, line: workerLine(worker.address), ...(worker.project ? { project: worker.project } : {}) }
+    )
   );
 }

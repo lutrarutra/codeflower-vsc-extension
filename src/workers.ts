@@ -46,6 +46,11 @@ export interface WorkerEntry {
   state: 'connecting' | 'connected' | 'disconnected';
   connection?: WorkerConnection;
   status?: WorkerStatus;
+  /**
+   * The project folder (`status.stateDirectory`) it served when last connected,
+   * saved with it: it names the worker while it is not connected.
+   */
+  project?: string;
   /** Its agents: whether each can run, is signed in, runs. */
   agents: AgentState[];
   actions?: ChatAction[];
@@ -144,9 +149,9 @@ export class WorkerManager implements vscode.Disposable {
   async restore(): Promise<void> {
     const saved = parseSavedWorkers(await this.context.secrets.get(WORKERS_SECRET));
     await Promise.all(
-      saved.map(async ({ id, line }) => {
+      saved.map(async ({ id, line, project }) => {
         try {
-          await this.add(line, false, id);
+          await this.add(line, false, id, project);
         } catch {
           // Unreachable workers stay listed as disconnected until removed.
         }
@@ -154,14 +159,18 @@ export class WorkerManager implements vscode.Disposable {
     );
   }
 
-  /** `id`: the one it was saved with, if not its address; else its address, or the listed worker's there. */
-  async add(text: string, persist = true, id?: string): Promise<WorkerEntry> {
+  /**
+   * `id`: the one it was saved with, if not its address; else its address, or the listed worker's there.
+   * `project`: the one it was saved with; else the listed worker's, until it connects.
+   */
+  async add(text: string, persist = true, id?: string, project?: string): Promise<WorkerEntry> {
     const address = parseWorkerAddress(text);
     const existing = id ? this.workers.get(id) : this.at(address.display);
     existing?.connection?.close();
     const entry: WorkerEntry = {
       id: id ?? existing?.id ?? this.freeId(address.display),
       address,
+      project: project ?? existing?.project,
       state: 'connecting',
       sessions: [],
       agents: [],
@@ -240,6 +249,10 @@ export class WorkerManager implements vscode.Disposable {
       entry.status = status;
       entry.agents = status.agents;
       entry.sessions = sessions;
+      if (status.stateDirectory && status.stateDirectory !== entry.project) {
+        entry.project = status.stateDirectory;
+        void this.save();
+      }
     } catch (error) {
       entry.error = error instanceof Error ? error.message : String(error);
     }

@@ -51,6 +51,14 @@ test('saves a moved worker with its id, others as bare lines', () => {
   ]);
 });
 
+test('saves the project a worker last served, with its id', () => {
+  const text = serializeSavedWorkers([{ id: current.display, address: current, project: '/home/me/projects/rna' }]);
+  assert.deepEqual(JSON.parse(text), [{ id: '10.0.0.1:9092', line: workerLine(current), project: '/home/me/projects/rna' }]);
+  assert.deepEqual(parseSavedWorkers(text), [{ id: '10.0.0.1:9092', line: workerLine(current), project: '/home/me/projects/rna' }]);
+  // A damaged project is left out, not the worker.
+  assert.deepEqual(parseSavedWorkers(JSON.stringify([{ id: 'a:1', line: 'l', project: 3 }])), [{ id: 'a:1', line: 'l' }]);
+});
+
 test('reads older and damaged lists', () => {
   assert.deepEqual(parseSavedWorkers(undefined), []);
   assert.deepEqual(parseSavedWorkers('not json'), []);
