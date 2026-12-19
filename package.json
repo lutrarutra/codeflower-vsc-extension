@@ -388,7 +388,7 @@
     "test": "node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
-    "codeflower-ui": "github:lutrarutra/codeflower-ui#v0.55.1",
+    "codeflower-ui": "github:lutrarutra/codeflower-ui#v0.56.0",
     "ws": "^8.23.1"
   },
   "devDependencies": {
